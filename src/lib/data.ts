@@ -5,7 +5,7 @@ import { addDays, defaultCell, weekDates, type Cell, type Settings, type Staff, 
 
 type StaffRow = { id: number; name: string; type: StaffType; days_off: number[]; daily_wage: number };
 type TicketRow = { billed: string; tip: number; amount: number };
-type ShiftRow = { staff_id: number; work_date: string; status: "full" | "from" | "off"; start_time: string | null };
+type ShiftRow = { staff_id: number; work_date: string; status: "full" | "from" | "off"; start_time: string | null; end_time: string | null };
 type SettingRow = { key: string; value: string };
 
 export async function loadWeek(monday: string) {
@@ -33,7 +33,7 @@ async function queryWeek(monday: string) {
     sql`select id, name, type, days_off, daily_wage from staff where active order by
           case type when 'fijo' then 0 when 'ocasional' then 1 else 2 end, name`,
     sql`select staff_id, to_char(work_date, 'YYYY-MM-DD') as work_date, status,
-          to_char(start_time, 'HH24:MI') as start_time
+          to_char(start_time, 'HH24:MI') as start_time, to_char(end_time, 'HH24:MI') as end_time
         from shifts where work_date between ${monday} and ${sunday}`,
     sql`select to_char(billed_at, 'YYYY-MM-DD HH24:MI') as billed, tip_total::float8 as tip, amount::float8 as amount
         from tickets where billed_at >= ${from}::timestamp and billed_at < ${to}::timestamp
@@ -56,7 +56,7 @@ async function queryWeek(monday: string) {
     const i = dates.indexOf(r.work_date);
     if (i < 0 || !sched[r.staff_id]) continue;
     sched[r.staff_id][i] =
-      r.status === "from" ? { s: "from", t: r.start_time ?? "07:00" } : r.status === "full" ? { s: "full" } : { s: "off" };
+      r.status === "from" ? { s: "from", t: r.start_time ?? "07:00", ...(r.end_time ? { u: r.end_time } : {}) } : r.status === "full" ? { s: "full" } : { s: "off" };
   }
 
   const tickets: Ticket[] = ticketRows.map((r) => ({

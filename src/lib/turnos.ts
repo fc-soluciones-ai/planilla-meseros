@@ -1,7 +1,7 @@
 // Reglas del turno operativo y utilidades de fechas (sin dependencias de servidor).
 
 export type Status = "off" | "full" | "from";
-export type Cell = { s: Status; t?: string };
+export type Cell = { s: Status; t?: string; /** hora de salida si se fue antes del cierre */ u?: string };
 export type StaffType = "fijo" | "ocasional" | "propietario";
 export type Staff = {
   id: number;
@@ -78,10 +78,13 @@ export function turnDate(date: string, time: string, cutoff: string): string {
   return toMin(time) < toMin(cutoff) ? addDays(date, -1) : date;
 }
 
-/** ¿La persona estaba trabajando a esa hora del turno? La propina corre desde su hora de entrada. */
+/** ¿La persona estaba trabajando a esa hora del turno? La propina corre desde su hora de entrada hasta su hora de salida. */
 export function isPresent(cell: Cell, time: string, cutoff: string): boolean {
   if (cell.s === "full") return true;
-  if (cell.s === "from" && cell.t) return opMin(cell.t, cutoff) <= opMin(time, cutoff);
+  if (cell.s === "from" && cell.t) {
+    const m = opMin(time, cutoff);
+    return opMin(cell.t, cutoff) <= m && (!cell.u || m < opMin(cell.u, cutoff));
+  }
   return false;
 }
 

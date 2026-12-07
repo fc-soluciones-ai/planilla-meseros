@@ -30,7 +30,7 @@ export const sharesTips = (p: Staff) => p.type !== "propietario";
 
 /**
  * Método de la dueña: la propina de cada día se divide entre quienes trabajaron ese día.
- * Quien entró tarde solo participa de las cuentas facturadas desde su hora de entrada,
+ * Quien entró tarde o se fue antes solo participa de las cuentas facturadas mientras estuvo (entrada a salida),
  * así que cada cuenta se reparte entre las personas presentes a la hora en que se facturó.
  * Si todos hicieron el día completo, da lo mismo que total del día ÷ cantidad de meseros.
  */
@@ -45,9 +45,9 @@ export function calcWeek(
   const exact: Record<number, number[]> = {};
   for (const p of team) exact[p.id] = dates.map(() => 0);
 
-  // Horas de entrada de quienes no hicieron el día completo: cada una abre un tramo nuevo
+  // Horas de entrada y de salida de quienes no hicieron el día completo: cada una abre un tramo nuevo
   const starts = dates.map((_, d) =>
-    [...new Set(team.map((p) => sched[p.id]?.[d]).filter((c) => c?.s === "from").map((c) => c!.t!))]
+    [...new Set(team.map((p) => sched[p.id]?.[d]).filter((c) => c?.s === "from").flatMap((c) => (c!.u ? [c!.t!, c!.u] : [c!.t!])))]
       .sort((a, b) => opMin(a, cutoff) - opMin(b, cutoff)));
   starts.forEach((times, d) => {
     if (!times.length) return;
@@ -57,7 +57,7 @@ export function calcWeek(
       until: times[i] ?? null,
       people: team.filter((p) => {
         const c = sched[p.id]?.[d];
-        return c && (from === null ? c.s === "full" : isPresent(c, from, cutoff));
+        return c && isPresent(c, from ?? cutoff, cutoff);
       }).length,
       tip: 0,
     }));

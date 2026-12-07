@@ -13,6 +13,7 @@ function checkCell(c: Cell) {
   if (c.s === "from" ? !c.t || !HHMM.test(c.t) : c.s !== "full" && c.s !== "off") {
     throw new Error("Dato de turno inválido.");
   }
+  if (c.u !== undefined && (c.s !== "from" || !HHMM.test(c.u) || c.u === c.t)) throw new Error("Hora de salida inválida.");
 }
 
 export type StaffInput = Pick<Staff, "name" | "type" | "daysOff" | "dailyWage">;
@@ -27,10 +28,10 @@ function checkStaffInput(p: StaffInput): StaffInput {
 }
 
 const upsertShift = (sql: ReturnType<typeof db>, staffId: number, date: string, c: Cell) =>
-  sql`insert into shifts (staff_id, work_date, status, start_time)
-      values (${staffId}, ${date}, ${c.s}, ${c.s === "from" ? c.t! : null})
+  sql`insert into shifts (staff_id, work_date, status, start_time, end_time)
+      values (${staffId}, ${date}, ${c.s}, ${c.s === "from" ? c.t! : null}, ${c.s === "from" && c.u ? c.u : null})
       on conflict (staff_id, work_date)
-      do update set status = excluded.status, start_time = excluded.start_time, updated_at = now()`;
+      do update set status = excluded.status, start_time = excluded.start_time, end_time = excluded.end_time, updated_at = now()`;
 
 /** Guarda un día de una persona. Libre también se guarda, para que no vuelva al valor por defecto. */
 export async function saveShift(staffId: number, date: string, cell: Cell) {

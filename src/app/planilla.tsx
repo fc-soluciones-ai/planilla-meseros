@@ -55,7 +55,7 @@ function slipData(
       return {
         day: `${DAYS[i]} ${dates[i].slice(8).replace(/^0/, "")}`,
         // Hora de entrada: la marcada, o la del día completo
-        note: c.s === "from" ? `entrada ${ampm(c.t!)}` : c.s === "full" ? `entrada ${ampm(restaurantOpen)}` : undefined,
+        note: c.s === "from" ? `entrada ${ampm(c.t!)}${c.u ? ` · salida ${ampm(c.u)}` : ""}` : c.s === "full" ? `entrada ${ampm(restaurantOpen)}` : undefined,
         off: c.s === "off" && d.salary === 0 && d.tip === 0,
         salary: d.salary,
         tip: d.tip,
@@ -258,8 +258,9 @@ function StaffTab({ staff, sched, dates, today, settings, onCell, onGoConfig }: 
 
   const cellFor = (p: Staff, d: number, asPicker: boolean) => {
     const c = sched[p.id][d];
-    const label = `${p.name}, ${DLONG[d]}: ${c.s === "off" ? "libre" : c.s === "full" ? "completo" : "desde " + c.t}`;
-    const face = c.s === "from" ? c.t!.slice(0, 2) + (c.t!.endsWith(":00") ? "" : "½") : c.s === "full" ? "✓" : asPicker ? "+" : "";
+    const label = `${p.name}, ${DLONG[d]}: ${c.s === "off" ? "libre" : c.s === "full" ? "completo" : "desde " + c.t + (c.u ? " hasta " + c.u : "")}`;
+    const hh = (t: string) => t.slice(0, 2) + (t.endsWith(":00") ? "" : "½");
+    const face = c.s === "from" ? (c.u ? `${hh(c.t!)}-${hh(c.u)}` : c.t!.slice(0, 2) + (c.t!.endsWith(":00") ? "" : "½")) : c.s === "full" ? "✓" : asPicker ? "+" : "";
     if (!asPicker) {
       return (
         <button key={d} className={`gcell ${c.s}`} aria-label={label}
@@ -271,16 +272,27 @@ function StaffTab({ staff, sched, dates, today, settings, onCell, onGoConfig }: 
     return (
       <label key={d} className={`gcell ${c.s}${c.s === "off" ? " add" : ""}`} aria-label={label}>
         {face}
-        <select id={`g-${p.id}-${d}`} value={c.s === "from" ? c.t : c.s}
+        <select id={`g-${p.id}-${d}`} value={c.s === "from" ? (c.u ? "u" + c.u : "t" + c.t) : c.s}
           onChange={(e) => {
             const v = e.target.value;
-            onCell(p.id, d, v === "off" || v === "full" ? { s: v } : { s: "from", t: v });
+            if (v === "off" || v === "full") return onCell(p.id, d, { s: v });
+            const h = v.slice(1);
+            const start = c.s === "from" ? c.t! : settings.open;
+            // «Desde» cambia la entrada y conserva la salida; «Hasta» pone la salida (entrada: la marcada o la de apertura)
+            onCell(p.id, d, v[0] === "t" ? { s: "from", t: h, ...(c.u && c.u !== h ? { u: c.u } : {}) } : { s: "from", t: start, u: h });
           }}>
           <option value="off">Libre</option>
           <option value="full">Completo</option>
-          {(c.s === "from" && !hours.includes(c.t!) ? [...hours, c.t!].sort() : hours).map((h) => (
-            <option key={h} value={h}>Desde {h}</option>
-          ))}
+          <optgroup label="Entró a las">
+            {(c.s === "from" && !hours.includes(c.t!) ? [...hours, c.t!].sort() : hours).map((h) => (
+              <option key={"t" + h} value={"t" + h}>Desde {h}</option>
+            ))}
+          </optgroup>
+          <optgroup label="Se fue a las">
+            {(c.u && !hours.includes(c.u) ? [...hours, c.u].sort() : hours).map((h) => (
+              <option key={"u" + h} value={"u" + h}>Hasta {h}</option>
+            ))}
+          </optgroup>
         </select>
       </label>
     );
@@ -339,7 +351,7 @@ function StaffTab({ staff, sched, dates, today, settings, onCell, onGoConfig }: 
 
           <div className="legend">
             <span><i style={{ background: "var(--accent)" }} />Completo</span>
-            <span><i style={{ background: "var(--part)" }} />Desde la hora (15 = 3 p. m.)</span>
+            <span><i style={{ background: "var(--part)" }} />Desde la hora (15 = 3 p. m.) · 11-18 = de 11 a. m. a 6 p. m.</span>
             <span><i style={{ background: "var(--off)" }} />Libre</span>
           </div>
           <p className="hint" style={{ marginTop: 8 }}>
